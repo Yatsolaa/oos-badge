@@ -1,46 +1,66 @@
 import '@shopify/ui-extensions/preact';
 import {render} from "preact";
+import {useEffect, useState} from "preact/hooks";
 
-// 1. Export the extension
 export default async () => {
   render(<Extension />, document.body)
 };
 
 function Extension() {
-  // 2. Check instructions for feature availability, see https://shopify.dev/docs/api/checkout-ui-extensions/apis/cart-instructions for details
-  if (!shopify.instructions.value.attributes.canUpdateAttributes) {
-    // For checkouts such as draft order invoices, cart attributes may not be allowed
-    // Consider rendering a fallback UI or nothing at all, if the feature is unavailable
-    return (
-      <s-banner heading="line-item-oos-badge" tone="warning">
-        {shopify.i18n.translate("attributeChangesAreNotSupported")}
-      </s-banner>
-    );
+  const [showSoldOutBadge, setShowSoldOutBadge] = useState(false);
+
+  useEffect(() => {
+    const checkInventory = async () => {
+      const lineItem = shopify.target.current;
+      const variantId = lineItem.merchandise.id;
+      const productTitle = lineItem.merchandise.title;
+      const cartQuantity = lineItem.quantity;
+
+      const query = `
+        query getVariantInventory($id: ID!) {
+          node(id: $id) {
+            ... on ProductVariant {
+              id
+              inventoryMetafield: metafield(namespace: "custom", key: "inventory") {
+                value
+                type
+              }
+            }
+          }
+        }
+      `;
+
+      try {
+        const result = await shopify.query(query, { variables: { id: variantId } });
+        
+        const inventoryValue = result?.data?.node?.inventoryMetafield?.value;
+        const stockQuantity = parseInt(inventoryValue, 10) || 0;
+        
+        console.log(`Product: "${productTitle}"`, {
+          stockQuantity,
+          cartQuantity,
+          isNegativeStock: stockQuantity < 0,
+          cartExceedsStock: cartQuantity > stockQuantity
+        });
+
+        if (stockQuantity < 0 || cartQuantity > stockQuantity) {
+          setShowSoldOutBadge(true);
+        } else {
+          setShowSoldOutBadge(false);
+        }
+      } catch (error) {
+        console.error('Error fetching inventory:', error);
+      }
+    };
+
+    checkInventory();
+  }, []);
+
+  if (!showSoldOutBadge) {
+    return null;
   }
 
-  // 3. Render a UI
   return (
-    <s-banner heading="line-item-oos-badge">
-      <s-stack gap="base">
-        <s-text>
-          {shopify.i18n.translate("welcome", {
-            target: <s-text type="emphasis">{shopify.extension.target}</s-text>,
-          })}
-        </s-text>
-        <s-button onClick={handleClick}>
-          {shopify.i18n.translate("addAFreeGiftToMyOrder")}
-        </s-button>
-      </s-stack>
-    </s-banner>
+    <s-badge tone="critical">Sold out</s-badge>
   );
-
-  async function handleClick() {
-    // 4. Call the API to modify checkout
-    const result = await shopify.applyAttributeChange({
-      key: "requestedFreeGift",
-      type: "updateAttribute",
-      value: "yes",
-    });
-    console.log("applyAttributeChange result", result);
-  }
 }

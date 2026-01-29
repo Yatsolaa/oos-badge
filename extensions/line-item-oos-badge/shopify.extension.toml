@@ -17,7 +17,7 @@ uid = "fde31b61-dc4e-b3ed-e8e8-1b04f3ca96e0b9621c7f"
 
 [[extensions.targeting]]
 module = "./src/Checkout.jsx"
-target = "purchase.checkout.block.render"
+target = "purchase.checkout.cart-line-item.render-after"
 
 [extensions.capabilities]
 # Gives your extension access to directly query Shopify’s storefront API.
