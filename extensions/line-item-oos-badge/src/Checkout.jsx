@@ -16,7 +16,6 @@ function Extension() {
       const productTitle = lineItem.merchandise.title;
       const cartQuantity = lineItem.quantity;
 
-      // Query the custom.inventory metafield from the variant
       const query = `
         query getVariantInventory($id: ID!) {
           node(id: $id) {
@@ -44,7 +43,6 @@ function Extension() {
           cartExceedsStock: cartQuantity > stockQuantity
         });
 
-        // Show badge if stock is negative OR cart quantity exceeds stock
         if (stockQuantity < 0 || cartQuantity > stockQuantity) {
           setShowSoldOutBadge(true);
         } else {
@@ -58,7 +56,6 @@ function Extension() {
     checkInventory();
   }, []);
 
-  // Only render badge if conditions are met
   if (!showSoldOutBadge) {
     return null;
   }
